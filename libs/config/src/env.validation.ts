@@ -11,6 +11,9 @@ export function validateEnv(
     NODE_ENV: Joi.string()
       .valid('development', 'production', 'test')
       .default('development'),
+    MOCK_PAYMENT_ENABLED: Joi.string().valid('true', 'false').default('false'),
+    MOCK_PAYMENT_FIXTURE_USERS: Joi.string().allow('').default(''),
+    MOCK_PAYMENT_FIXTURE_ORDERS: Joi.string().allow('').default(''),
     GATEWAY_PORT: Joi.number().port().default(3000),
     IDENTITY_SERVICE_PORT: Joi.number().port().default(3001),
     COMMERCE_SERVICE_PORT: Joi.number().port().default(3002),

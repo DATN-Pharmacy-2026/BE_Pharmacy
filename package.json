@@ -138,6 +138,9 @@
       "ts"
     ],
     "rootDir": ".",
+    "moduleNameMapper": {
+      "^@app/(.+)$": "<rootDir>/libs/$1/src"
+    },
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
