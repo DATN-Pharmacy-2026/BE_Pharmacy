@@ -19,6 +19,7 @@ import {
 } from '.prisma/client/commerce';
 import { Request } from 'express';
 import { CommercePrismaService } from '../../prisma/commerce-prisma.service';
+import { authorizeMockPayment } from '../payments/mock-payment-policy';
 import { CheckoutDto } from './dto/checkout.dto';
 
 type RequestWithUser = Request & { user?: { id?: string } };
@@ -35,6 +36,9 @@ export class CheckoutService {
 
   async checkout(req: RequestWithUser, dto: CheckoutDto) {
     const userId = req.user?.id;
+    const paymentFlow = dto.paymentMethod;
+    const isMock = paymentFlow === 'MOCK';
+    if (isMock) authorizeMockPayment(this.configService, userId);
     const sessionId = dto.sessionId ?? this.getHeader(req, 'x-session-id');
     const branchId = dto.branchId ?? this.getHeader(req, 'x-branch-id');
     let assignedWarehouseId =
@@ -123,8 +127,6 @@ export class CheckoutService {
     const shippingFee = 0;
     const grandTotal = subtotal - discountTotal + shippingFee;
 
-    const paymentFlow = dto.paymentMethod;
-    const isMock = paymentFlow === 'MOCK';
     const paymentStatus = isMock ? PaymentStatus.PAID : PaymentStatus.PENDING;
     const paymentMethod =
       paymentFlow === 'COD' ? PaymentMethod.COD : PaymentMethod.E_WALLET;

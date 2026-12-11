@@ -10,6 +10,15 @@ export const configuration = () => ({
     nodeEnv:
       (process.env.NODE_ENV as AppEnvironment) ?? AppEnvironment.Development,
   },
+  mockPayment: {
+    enabled: process.env.MOCK_PAYMENT_ENABLED === 'true',
+    userIds: (process.env.MOCK_PAYMENT_FIXTURE_USERS ?? '')
+      .split(',')
+      .filter(Boolean),
+    orderIds: (process.env.MOCK_PAYMENT_FIXTURE_ORDERS ?? '')
+      .split(',')
+      .filter(Boolean),
+  },
   ports: {
     gateway: parsePort(process.env.GATEWAY_PORT, 3000),
     identityService: parsePort(process.env.IDENTITY_SERVICE_PORT, 3001),
