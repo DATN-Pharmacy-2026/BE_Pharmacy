@@ -461,4 +461,89 @@ describe('Mock payment with Commerce HTTP and PostgreSQL', () => {
       }
     },
   );
+
+  async function createCheckoutCart(userId: string) {
+    return prisma.cart.create({
+      data: {
+        userId,
+        branchId: c.branchId,
+        status: 'ACTIVE',
+        items: {
+          create: { productId: c.productId, quantity: 1, unitPrice: c.amount },
+        },
+      },
+    });
+  }
+
+  function verifiedStock() {
+    return { data: { available: true, warehouseId: c.warehouseId } };
+  }
+
+  const checkoutDetails = {
+    branchId: c.branchId,
+    customerName: 'Khách Demo A',
+    customerPhone: '0000000000',
+    shippingAddress: 'Địa chỉ fixture, Kho thử nghiệm',
+  };
+
+  it.each([
+    ['VNPAY', 'PENDING'],
+    ['MOMO', 'PENDING'],
+    ['MOCK', 'PAID'],
+  ])(
+    'preserves the Checkout DTO and payment state for %s in fixtures',
+    async (paymentMethod, paymentStatus) => {
+      const cart = await createCheckoutCart(a.userId);
+      operation.mockReset();
+      operation
+        .mockResolvedValueOnce(verifiedStock())
+        .mockResolvedValueOnce({ data: {} });
+      const result = await post<CheckoutBody>(
+        'checkout',
+        {
+          ...checkoutDetails,
+          cartId: cart.id,
+          paymentMethod,
+        },
+        token(a.userId, ['customer.order.create']),
+      );
+      expect(result).toMatchObject({
+        status: 201,
+        body: { payment: { provider: paymentMethod, status: paymentStatus } },
+      });
+      expect(operation).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('keeps the COD reservation failure behavior', async () => {
+    const cart = await createCheckoutCart(c.userId);
+    operation.mockReset();
+    operation
+      .mockResolvedValueOnce(verifiedStock())
+      .mockRejectedValueOnce(new Error('fixture reservation failure'));
+    const result = await post(
+      'checkout',
+      {
+        ...checkoutDetails,
+        cartId: cart.id,
+        paymentMethod: 'COD',
+        customerName: 'Khách Demo C',
+        clientRequestId: 'mock-payment-reservation-failure',
+      },
+      token(c.userId, ['customer.order.create']),
+    );
+    expect(result).toMatchObject({ status: 502 });
+    const order = await prisma.onlineOrder.findFirstOrThrow({
+      where: {
+        userId: c.userId,
+        note: { contains: 'mock-payment-reservation-failure' },
+      },
+      include: { payments: true },
+    });
+    expect(order).toMatchObject({
+      status: 'CANCELLED',
+      paymentStatus: 'PENDING',
+      payments: [expect.objectContaining({ method: 'COD', status: 'PENDING' })],
+    });
+  });
 });
